@@ -40,11 +40,15 @@ for _ in {1..50}; do
     sleep 0.1
 done
 
+# Without a window manager, Chromium makes a window that equals the screen one pixel
+# smaller, which leaves a black line on the right and at the bottom. Ask for one more.
+window="$((${VNC_RESOLUTION%x*} + 1)),$((${VNC_RESOLUTION#*x} + 1))"
+
 # Every animation frame is a screen update over VNC, so ask pages for reduced motion.
 # There is no GPU: --disable-gpu draws in software directly instead of emulating one.
 # --no-sandbox because Docker's default seccomp profile blocks Chromium's sandbox.
 DISPLAY=:0 chromium \
-    --kiosk --window-position=0,0 --window-size="${VNC_RESOLUTION/x/,}" \
+    --kiosk --window-position=0,0 --window-size="$window" \
     --user-data-dir=/profile --password-store=basic \
     --no-sandbox --test-type --disable-dev-shm-usage --disable-gpu \
     --force-prefers-reduced-motion --disable-smooth-scrolling \
