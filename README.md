@@ -33,6 +33,3 @@ docker run -d --name kiosk --hostname kiosk --shm-size 512m --restart unless-sto
 
 The image is rebuilt every Sunday and on every push to `main`, and only published when the
 smoke test (Chromium runs, VNC answers) passes.
-
-Replaces [vnc-browser](https://github.com/richardvenneman/vnc-browser), a fork of a
-general-purpose VNC browser image.
