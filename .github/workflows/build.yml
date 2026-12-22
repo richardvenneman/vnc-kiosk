@@ -1,0 +1,52 @@
+# Rebuilds the image every week, so Chromium and Debian get their security updates, and
+# publishes it to GitHub's registry. The homelab's Renovate follows the digest of :latest
+# and opens a PR when a new build lands (homelab apps/compose.yaml).
+name: build
+on:
+  schedule:
+    - cron: "17 3 * * 0" # Sunday 03:17 UTC, before Renovate's Monday run
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  kiosk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          pull: true
+          no-cache: true
+          load: true
+          tags: kiosk:test
+      # Nothing is published unless Chromium starts and VNC answers.
+      - name: Smoke test
+        run: |
+          docker run -d --name kiosk --shm-size 512m -e VNC_PASSWORD=smoketst kiosk:test
+          for _ in $(seq 60); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' kiosk)
+            [ "$status" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs kiosk
+          exit 1
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        run: |
+          image=ghcr.io/richardvenneman/vnc-kiosk
+          for tag in latest "$(date -u +%Y%m%d)"; do
+            docker tag kiosk:test "$image:$tag"
+            docker push "$image:$tag"
+          done
